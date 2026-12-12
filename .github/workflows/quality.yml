@@ -18,7 +18,7 @@ jobs:
     name: SwiftLint
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4.2.2
+      - uses: actions/checkout@v7.0.1
       # Pinned like Periphery below: an unpinned Homebrew install let the same commit pass
       # and then fail when a newer release added rules.
       - name: Install SwiftLint 0.65.1
@@ -35,7 +35,7 @@ jobs:
     name: SwiftFormat
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4.2.2
+      - uses: actions/checkout@v7.0.1
       # Pinned like Periphery below: an unpinned Homebrew install let the same commit pass
       # and then fail when a newer release added rules.
       - name: Install SwiftFormat 0.64.8
@@ -53,8 +53,8 @@ jobs:
     name: Dead code
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4.2.2
-      - uses: maxim-lobanov/setup-xcode@v1.6.0
+      - uses: actions/checkout@v7.0.1
+      - uses: maxim-lobanov/setup-xcode@v1.7.0
         with:
           xcode-version: latest-stable
       # Pinned rather than installed from the tap: the tap lags several majors behind
@@ -83,8 +83,8 @@ jobs:
           - sanitizer: ThreadSanitizer
             flags: -enableThreadSanitizer YES
     steps:
-      - uses: actions/checkout@v4.2.2
-      - uses: maxim-lobanov/setup-xcode@v1.6.0
+      - uses: actions/checkout@v7.0.1
+      - uses: maxim-lobanov/setup-xcode@v1.7.0
         with:
           xcode-version: latest-stable
 
@@ -105,8 +105,8 @@ jobs:
     name: Static analyzer
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4.2.2
-      - uses: maxim-lobanov/setup-xcode@v1.6.0
+      - uses: actions/checkout@v7.0.1
+      - uses: maxim-lobanov/setup-xcode@v1.7.0
         with:
           xcode-version: latest-stable
       - run: |
