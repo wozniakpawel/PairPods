@@ -133,7 +133,9 @@ final class AudioSharingManager: ObservableObject {
         let timeout = reconnectTimeout
         let deadline = clock.now + .seconds(timeout)
         defer {
-            if Task.isCancelled { logInfo("Reconnect watch cancelled") }
+            if Task.isCancelled {
+                logInfo("Reconnect watch cancelled")
+            }
         }
         var watching = false
         repeat {
