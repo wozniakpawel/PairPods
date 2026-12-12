@@ -41,7 +41,11 @@ final class AudioDeviceManager: ObservableObject {
     private var monitor: AudioDeviceMonitor?
     private var initTask: Task<Void, Never>?
     private let shouldShowAlerts: Bool
+    /// Parallel tests must not share exclusions or device order. A write from another
+    /// suite could drop the selection below two devices and make reconnect tests flaky.
     private let userDefaults: UserDefaults
+    /// NotificationCenter.default is process-wide. Inject a private center so volume
+    /// notifications from one parallel test suite cannot reach another suite's manager.
     let notificationCenter: NotificationCenter
     private let audioSystem: AudioSystemQuerying & AudioSystemCommanding
 
@@ -75,6 +79,7 @@ final class AudioDeviceManager: ObservableObject {
         excludedDeviceUIDs = Set(userDefaults.stringArray(forKey: Self.excludedDeviceUIDsKey) ?? [])
         logDebug("Initializing AudioDeviceManager")
         if monitorHardware {
+            logDebug("Setting up audio device monitoring")
             monitor = AudioDeviceMonitor(
                 onDevicesChanged: { [weak self] in await self?.handleAudioDeviceChange() },
                 onVolumeChanged: { [weak self] id in self?.handleVolumeChange(id) }
@@ -137,6 +142,7 @@ final class AudioDeviceManager: ObservableObject {
     // MARK: - Public Methods
 
     func cleanup() async {
+        logInfo("Cleaning up AudioDeviceManager")
         monitor = nil
         initTask?.cancel()
         await initTask?.value
@@ -172,10 +178,15 @@ final class AudioDeviceManager: ObservableObject {
     }
 
     func setupMultiOutputDevice() async throws {
+        logInfo("Starting setup of multi-output device")
         await initTask?.value
         await stopOutput()
         let devices = try await audioSystem.fetchAllAudioDevices()
         try Task.checkCancellation()
+        logDebug("Found \(devices.count) audio devices")
+        for device in devices {
+            logDebug(device.description)
+        }
         updateCompatibleDevices(devices)
         let selected = selectedDevices
         try validateSelectedDevices(selected)
@@ -195,13 +206,18 @@ final class AudioDeviceManager: ObservableObject {
             throw error
         }
         output = Output(id: id, devices: sorted)
+        logInfo("Multi-output device setup completed successfully")
     }
 
     func stopOutput() async {
         guard let output else { return }
         self.output = nil
-        let (_, defaultID) = await audioSystem.fetchDefaultOutputDevice()
+        let (current, defaultID) = await audioSystem.fetchDefaultOutputDevice()
+        if let current {
+            logInfo("Current default output device: \(current.name)")
+        }
         if defaultID == nil || defaultID == output.id {
+            logInfo("Restoring output device to previous state")
             await restoreOutput(from: output.devices)
         }
         await destroyAggregate(output.id)
@@ -217,6 +233,7 @@ final class AudioDeviceManager: ObservableObject {
             }
             if let fallback {
                 try await audioSystem.setDefaultOutputDevice(deviceID: fallback.id)
+                logInfo("Restored to device: \(fallback.name)")
             }
         } catch {
             logError("Failed to restore output device", error: .systemError(error))
@@ -226,12 +243,16 @@ final class AudioDeviceManager: ObservableObject {
     private func removeStaleAggregate() async {
         if let id = await audioSystem.fetchDeviceID(deviceUID: multiOutputDeviceUID) {
             await destroyAggregate(id)
+        } else {
+            logDebug("No existing multi-output device found")
         }
     }
 
     private func destroyAggregate(_ id: AudioDeviceID) async {
         do {
+            logInfo("Attempting to remove existing multi-output device")
             try await audioSystem.destroyAggregateDevice(deviceID: id)
+            logInfo("Successfully removed multi-output device")
         } catch {
             logError("Failed to remove aggregate device", error: .systemError(error))
         }
@@ -247,6 +268,7 @@ final class AudioDeviceManager: ObservableObject {
 
     private func updateCompatibleDevices(_ devices: [AudioDevice]) {
         compatibleDevices = devices.filter(\.isCompatibleOutputDevice).sorted(by: Self.deviceNameOrder)
+        logInfo("Found \(compatibleDevices.count) compatible audio devices")
         monitor?.observeVolume(of: Set(compatibleDevices.map(\.id)))
     }
 
@@ -277,6 +299,7 @@ final class AudioDeviceManager: ObservableObject {
     func handleAudioDeviceChange() async {
         await refreshCompatibleDevices()
         if !isOutputConnected {
+            logWarning("Multi-output device configuration is no longer valid")
             configurationDidChange?()
         }
     }
@@ -309,6 +332,7 @@ final class AudioDeviceManager: ObservableObject {
 
 extension AudioDeviceManager {
     func validateSelectedDevices(_ devices: [AudioDevice]) throws {
+        logInfo("Found \(devices.count) selected devices")
         guard devices.count >= 2 else {
             showBluetoothSettingsAlert()
             throw AppError.operationError("Select at least two connected Bluetooth audio devices.")
@@ -319,7 +343,7 @@ extension AudioDeviceManager {
         // If user has defined a preferred order, use it (first device = master clock)
         let userOrder = loadDeviceOrder()
         if devices.contains(where: { userOrder.contains($0.uid) }) {
-            return devices.sorted { a, b in
+            let sorted = devices.sorted { a, b in
                 let ai = userOrder.firstIndex(of: a.uid) ?? Int.max
                 let bi = userOrder.firstIndex(of: b.uid) ?? Int.max
                 if ai != bi {
@@ -327,6 +351,9 @@ extension AudioDeviceManager {
                 }
                 return Self.deviceNameOrder(a, b)
             }
+            let names = sorted.map { "\($0.name) (\($0.sampleRate)Hz)" }.joined(separator: ", ")
+            logInfo("Selected devices for sharing (user order) - \(names)")
+            return sorted
         }
 
         // Fallback: find the most common sample rate among the devices
@@ -339,7 +366,7 @@ extension AudioDeviceManager {
         let majorityRate = hasClearMajority ? rateCount.first(where: { $0.value == maxCount })?.key : nil
 
         // Sort: when a clear majority exists, those devices go first; otherwise sort descending by rate
-        return devices.sorted { a, b in
+        let sorted = devices.sorted { a, b in
             if let majorityRate {
                 let aMatches = a.sampleRate == majorityRate
                 let bMatches = b.sampleRate == majorityRate
@@ -352,5 +379,8 @@ extension AudioDeviceManager {
             }
             return Self.deviceNameOrder(a, b)
         }
+        let names = sorted.map { "\($0.name) (\($0.sampleRate)Hz)" }.joined(separator: ", ")
+        logInfo("Selected devices for sharing - \(names)")
+        return sorted
     }
 }

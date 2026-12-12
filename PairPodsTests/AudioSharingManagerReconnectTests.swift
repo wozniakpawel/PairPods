@@ -9,6 +9,8 @@ import Testing
 
 @MainActor
 struct AudioSharingManagerReconnectTests {
+    // Each test needs its own reconnect timeout, exclusions and device order. A parallel
+    // test changing exclusions could otherwise leave fewer than two selected devices.
     private let defaults = TestDefaults.make()
     private let timeoutKey = "PairPods.ReconnectTimeout"
     private let first = AudioDeviceFixtures.bluetoothDevice(id: 1, uid: "reconnect-a")
@@ -68,6 +70,8 @@ struct AudioSharingManagerReconnectTests {
         defaults.set(timeout, forKey: timeoutKey)
         let audio = MockAudioSystem()
         audio.devicesToReturn = [first, second]
+        // Integration tests create and destroy hardware devices in parallel. Disable real
+        // monitoring so those events cannot trigger unrelated refreshes during reconnect.
         let devices = AudioDeviceManager(audioSystem: audio, shouldShowAlerts: false, monitorHardware: false, userDefaults: defaults)
         let sharing = AudioSharingManager(audioDeviceManager: devices, userDefaults: defaults)
         await sharing.startSharing()

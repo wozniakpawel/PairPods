@@ -16,10 +16,15 @@ enum AudioSharingState: String {
 final class AudioSharingManager: ObservableObject {
     private static let reconnectTimeoutKey = "PairPods.ReconnectTimeout"
     private let devices: AudioDeviceManager
+    /// Parallel tests must not share the persisted reconnect timeout.
     private let userDefaults: UserDefaults
     private var outputTask: Task<Void, Never>?
 
-    @Published private(set) var state: AudioSharingState = .inactive
+    @Published private(set) var state: AudioSharingState = .inactive {
+        willSet { logInfo("Processing state transition: \(state) -> \(newValue)") }
+        didSet { logDebug("Completing state transition to \(state)") }
+    }
+
     @Published private(set) var lastErrorMessage: String?
 
     var isSharingAudio: Bool {
@@ -39,6 +44,7 @@ final class AudioSharingManager: ObservableObject {
     }
 
     init(audioDeviceManager: AudioDeviceManager, userDefaults: UserDefaults = .standard) {
+        logDebug("Initializing AudioSharingManager")
         devices = audioDeviceManager
         self.userDefaults = userDefaults
         devices.configurationDidChange = { [weak self] in
@@ -47,11 +53,16 @@ final class AudioSharingManager: ObservableObject {
     }
 
     deinit {
+        logDebug("AudioSharingManager deinitializing")
         outputTask?.cancel()
     }
 
     func startSharing() async {
-        guard state == .inactive else { return }
+        logInfo("Received request to start audio sharing")
+        guard state == .inactive else {
+            logDebug("Ignoring redundant start request - already \(state)")
+            return
+        }
         state = .starting
         outputTask = Task { [weak self] in
             await self?.startOutput()
@@ -60,11 +71,17 @@ final class AudioSharingManager: ObservableObject {
     }
 
     func stopSharing() async {
+        logInfo("Received request to stop audio sharing")
         if state == .stopping {
+            logDebug("Waiting for audio sharing to stop")
             await outputTask?.value
             return
         }
-        guard state != .inactive else { return }
+        guard state != .inactive else {
+            logDebug("Ignoring redundant stop request - already inactive")
+            return
+        }
+        logInfo("Stopping audio sharing")
 
         let previousTask = outputTask
         previousTask?.cancel()
@@ -74,18 +91,21 @@ final class AudioSharingManager: ObservableObject {
             await devices.stopOutput()
             self?.outputTask = nil
             self?.state = .inactive
+            logInfo("Audio sharing stopped successfully")
         }
         await outputTask?.value
     }
 
     private func startOutput() async {
         guard !Task.isCancelled else { return }
+        logInfo("Starting audio sharing process")
         lastErrorMessage = nil
         do {
             try await devices.setupMultiOutputDevice()
             guard !Task.isCancelled else { return }
             outputTask = nil
             state = .active
+            logInfo("Audio sharing started successfully")
             if !devices.isOutputConnected {
                 reconfigure()
             }
@@ -100,6 +120,7 @@ final class AudioSharingManager: ObservableObject {
 
     private func reconfigure() {
         guard state == .active else { return }
+        logInfo("Audio device configuration changed, reconfiguring sharing")
         state = .reconnecting
         outputTask = Task { [weak self, devices] in
             await devices.stopOutput()
@@ -109,17 +130,27 @@ final class AudioSharingManager: ObservableObject {
 
     private func reconnect() async {
         let clock = ContinuousClock()
-        let deadline = clock.now + .seconds(reconnectTimeout)
+        let timeout = reconnectTimeout
+        let deadline = clock.now + .seconds(timeout)
+        defer {
+            if Task.isCancelled { logInfo("Reconnect watch cancelled") }
+        }
+        var watching = false
         repeat {
             await devices.refreshCompatibleDevices()
             guard !Task.isCancelled else { return }
 
             if devices.selectedDevices.count >= 2 {
+                logInfo(watching ? "Enough selected devices reconnected, restarting audio sharing" : "2+ selected devices still available, restarting sharing immediately")
                 state = .starting
                 await startOutput()
                 return
             }
             guard clock.now < deadline else { break }
+            if !watching {
+                logInfo("Watching for reconnection of selected devices")
+                watching = true
+            }
             try? await clock.sleep(until: min(clock.now + .milliseconds(500), deadline))
             guard !Task.isCancelled, clock.now < deadline else { break }
         } while true
@@ -127,6 +158,7 @@ final class AudioSharingManager: ObservableObject {
         guard !Task.isCancelled else {
             return
         }
+        logInfo(timeout > 0 ? "Reconnect timeout expired, giving up" : "Reconnect disabled, staying inactive")
         outputTask = nil
         state = .inactive
     }
