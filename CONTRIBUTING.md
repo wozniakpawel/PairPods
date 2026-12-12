@@ -64,13 +64,16 @@ git checkout -b fix/issue-description
    ```bash
    swiftformat --swiftversion 6.0.3 .
    ```
-3. Test your changes thoroughly
-4. Commit your changes with meaningful commit messages:
+   CI runs SwiftFormat 0.64.8 and SwiftLint 0.65.1; a different local version can disagree with it.
+
+3. Run `make test`. The BlackHole integration tests are skipped unless BlackHole 2ch and 16ch are installed, and CI also builds with Xcode 16, so a green local run does not guarantee green CI.
+4. Test your changes thoroughly
+5. Commit your changes with meaningful commit messages:
    ```bash
    git add .
    git commit -m "Implement feature X"
    ```
-5. Push your changes to your fork:
+6. Push your changes to your fork:
    ```bash
    git push origin feature/descriptive-name
    ```
