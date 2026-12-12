@@ -90,7 +90,7 @@ struct AudioRegressionTests {
         let (_, originalDefaultID) = await CoreAudioSystem().fetchDefaultOutputDevice()
 
         // 5. Create AudioDeviceManager.
-        //    The init launches an async task that calls removeMultiOutputDevice().
+        //    The init launches an async task that calls removeStaleAggregate().
         //    We immediately call cleanup() to cancel that task and remove the
         //    property listener so it cannot race with our test setup.
         let manager = AudioDeviceManager(audioSystem: simulatedSystem, shouldShowAlerts: false, userDefaults: defaults)
@@ -124,16 +124,20 @@ struct AudioRegressionTests {
             let actualUIDs = Set(call.subDeviceUIDs)
             #expect(actualUIDs == expectedUIDs, "Sub-device UIDs mismatch: expected \(expectedUIDs), got \(actualUIDs)")
 
-            // 8. Verify master device is the highest-sample-rate device
-            let expectedMasterUID = profileA.nominalSampleRate >= profileB.nominalSampleRate
-                ? blackHoleDevices.device2ch.uid
-                : blackHoleDevices.device16ch.uid
+            // 8. Verify master device is the highest-sample-rate device.
+            //    Equal rates fall back to name, then UID, so the choice is stable.
+            let deviceA = simulatedSystem.simulatedDeviceA
+            let deviceB = simulatedSystem.simulatedDeviceB
+            let aLeads = deviceA.sampleRate == deviceB.sampleRate
+                ? (deviceA.name, deviceA.uid) < (deviceB.name, deviceB.uid)
+                : deviceA.sampleRate > deviceB.sampleRate
+            let expectedMasterUID = aLeads ? deviceA.uid : deviceB.uid
             #expect(call.masterUID == expectedMasterUID,
                     "Master UID mismatch: expected \(expectedMasterUID), got \(call.masterUID)")
         }
 
         // 9. Cleanup: destroy aggregate and restore the original default output device.
-        await manager.removeMultiOutputDevice()
+        await manager.stopOutput()
         if let originalID = originalDefaultID {
             try? await CoreAudioSystem().setDefaultOutputDevice(deviceID: originalID)
         }
