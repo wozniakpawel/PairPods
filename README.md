@@ -89,7 +89,7 @@ Please note that PairPods uses Sparkle to check for and notify you of new update
 
 1. Prerequisites:
    - macOS 15.0 (Sequoia) or later
-   - Xcode 16.0 or later
+   - Xcode 26 or later
 
 2. Clone the repository
 ```bash
