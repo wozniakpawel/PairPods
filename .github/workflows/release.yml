@@ -19,12 +19,12 @@ jobs:
     runs-on: macos-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4.2.2
+        uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
 
       - name: Set Xcode version
-        uses: maxim-lobanov/setup-xcode@v1.6.0
+        uses: maxim-lobanov/setup-xcode@v1.7.0
         with:
           xcode-version: 'latest-stable'
 
@@ -46,7 +46,7 @@ jobs:
           fi
 
       - name: Install Apple Certificate
-        uses: apple-actions/import-codesign-certs@v3
+        uses: apple-actions/import-codesign-certs@v7.2.0
         with:
           p12-file-base64: ${{ secrets.CERTIFICATES_P12 }}
           p12-password: ${{ secrets.CERTIFICATES_P12_PASSWORD }}
@@ -159,7 +159,7 @@ jobs:
 
       - name: Create Release
         if: ${{ !inputs.test-version }}
-        uses: softprops/action-gh-release@v2.2.1
+        uses: softprops/action-gh-release@v3.0.5
         with:
           files: |
             ./build/export/${{ steps.create_zip.outputs.filename }}
@@ -198,7 +198,7 @@ jobs:
 
       - name: Upload test release artifacts
         if: ${{ inputs.test-version }}
-        uses: actions/upload-artifact@v4.6.1
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: PairPods-release-preflight
           path: |
@@ -212,10 +212,10 @@ jobs:
     runs-on: macos-latest
     steps:
       - name: Checkout PairPods
-        uses: actions/checkout@v4.2.2
+        uses: actions/checkout@v7.0.1
 
       - name: Set Xcode version
-        uses: maxim-lobanov/setup-xcode@v1.6.0
+        uses: maxim-lobanov/setup-xcode@v1.7.0
         with:
           xcode-version: 'latest-stable'
 
@@ -226,7 +226,7 @@ jobs:
           .build/release/ScreenshotGenerator --output-dir /tmp/screenshots
 
       - name: Checkout website repo
-        uses: actions/checkout@v4.2.2
+        uses: actions/checkout@v7.0.1
         with:
           repository: wozniakpawel/www.pairpods.app
           path: website
