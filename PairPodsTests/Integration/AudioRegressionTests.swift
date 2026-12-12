@@ -124,10 +124,14 @@ struct AudioRegressionTests {
             let actualUIDs = Set(call.subDeviceUIDs)
             #expect(actualUIDs == expectedUIDs, "Sub-device UIDs mismatch: expected \(expectedUIDs), got \(actualUIDs)")
 
-            // 8. Verify master device is the highest-sample-rate device
-            let expectedMasterUID = profileA.nominalSampleRate >= profileB.nominalSampleRate
-                ? blackHoleDevices.device2ch.uid
-                : blackHoleDevices.device16ch.uid
+            // 8. Verify master device is the highest-sample-rate device.
+            //    Equal rates fall back to name, then UID, so the choice is stable.
+            let deviceA = simulatedSystem.simulatedDeviceA
+            let deviceB = simulatedSystem.simulatedDeviceB
+            let aLeads = deviceA.sampleRate == deviceB.sampleRate
+                ? (deviceA.name, deviceA.uid) < (deviceB.name, deviceB.uid)
+                : deviceA.sampleRate > deviceB.sampleRate
+            let expectedMasterUID = aLeads ? deviceA.uid : deviceB.uid
             #expect(call.masterUID == expectedMasterUID,
                     "Master UID mismatch: expected \(expectedMasterUID), got \(call.masterUID)")
         }

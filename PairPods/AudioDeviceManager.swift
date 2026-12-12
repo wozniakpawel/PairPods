@@ -292,7 +292,7 @@ final class AudioDeviceManager: ObservableObject {
 
     // MARK: - Private Methods
 
-    private static func deviceNameOrder(_ a: AudioDevice, _ b: AudioDevice) -> Bool {
+    private nonisolated static func deviceNameOrder(_ a: AudioDevice, _ b: AudioDevice) -> Bool {
         (a.name, a.uid) < (b.name, b.uid)
     }
 
