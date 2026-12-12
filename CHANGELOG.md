@@ -2,14 +2,23 @@
 
 All notable changes to PairPods will be documented in this file.
 
-## [0.7.1] - 2026-09-05
+## [0.8.0] - 2026-12-12
+
+### Added
+- Show "Reconnecting…" and keep the Share Audio switch on while PairPods waits for a disconnected device to return
 
 ### Fixed
+- Stopping sharing now waits for a start or reconnect in progress, so a quick stop can no longer leave the shared output behind (thanks @miantiao-me)
+- Remove volume and device listeners correctly when devices go away
+- Keep a stable device order, and a stable clock choice, when two devices share a name or a sample rate
+- Leave the output device alone on stop if you already switched to another one
 - Show a readable error in the menu when audio sharing cannot start; clear it on retry
 - Keep Stop Sharing available when a device disconnects and prevent duplicate requests during transitions
 - Fall back to automatic clock selection when saved device preferences are all disconnected, keeping the crown indicator consistent with the actual master
 
 ### Changed
+- Device checkboxes and the crown are disabled while sharing is starting or stopping
+- The crown is only shown among the devices selected for sharing
 - Adopt Swift 6 checks, sanitizer coverage, strict linting, and dead-code analysis
 - Isolate tests from shared preferences, notifications, and hardware events; verify that reconnect polling starts, expires, and completes reliably
 - Avoid duplicate CI runs for feature branches and cancel superseded checks
