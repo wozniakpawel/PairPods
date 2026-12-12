@@ -9,10 +9,12 @@ import Testing
 
 @Suite("AudioDeviceManager Flow")
 struct AudioDeviceManagerFlowTests {
+    private let defaults = TestDefaults.make()
+
     @MainActor private func makeMockAndManager() -> (MockAudioSystem, AudioDeviceManager) {
-        UserDefaults.standard.removeObject(forKey: "excludedDeviceUIDs")
+        defaults.removeObject(forKey: "excludedDeviceUIDs")
         let mock = MockAudioSystem()
-        let manager = AudioDeviceManager(audioSystem: mock, shouldShowAlerts: false)
+        let manager = AudioDeviceManager(audioSystem: mock, shouldShowAlerts: false, monitorHardware: false, userDefaults: defaults)
         return (mock, manager)
     }
 
@@ -61,9 +63,8 @@ struct AudioDeviceManagerFlowTests {
         let (mock, manager) = makeMockAndManager()
         mock.devicesToReturn = [AudioDeviceFixtures.bluetoothDevice()]
 
-        await #expect(throws: AppError.self) {
-            try await manager.setupMultiOutputDevice()
-        }
+        let thrown = await errorThrown { try await manager.setupMultiOutputDevice() }
+        #expect(thrown is AppError, "Expected an AppError, got \(String(describing: thrown))")
     }
 
     @Test("Setup throws when aggregate creation fails")
@@ -74,9 +75,8 @@ struct AudioDeviceManagerFlowTests {
         mock.devicesToReturn = [bt1, bt2]
         mock.createAggregateResult = .failure(AppError.operationError("Failed"))
 
-        await #expect(throws: AppError.self) {
-            try await manager.setupMultiOutputDevice()
-        }
+        let thrown = await errorThrown { try await manager.setupMultiOutputDevice() }
+        #expect(thrown is AppError, "Expected an AppError, got \(String(describing: thrown))")
     }
 
     @Test("Restore falls back to master device")
@@ -88,13 +88,28 @@ struct AudioDeviceManagerFlowTests {
         mock.createAggregateResult = .success(999)
 
         try await manager.setupMultiOutputDevice()
-        mock.setDefaultOutputCalls.removeAll()
+        mock.clearRecordedCalls()
 
-        await manager.restoreOutputDevice()
+        await manager.stopOutput()
 
-        #expect(mock.setDefaultOutputCalls.count == 1)
-        // Should restore to master (highest rate, sorted first)
-        #expect(mock.setDefaultOutputCalls.first == bt2.id)
+        #expect(mock.setDefaultOutputCalls == [bt2.id])
+        #expect(mock.destroyAggregateCalls == [999])
+    }
+
+    @Test("Stopping leaves a manually selected system output in place")
+    @MainActor func stopPreservesAnotherOutput() async throws {
+        let (audio, manager) = makeMockAndManager()
+        audio.devicesToReturn = [
+            AudioDeviceFixtures.bluetoothDevice(id: 1, uid: "manual-a"),
+            AudioDeviceFixtures.bluetoothDevice(id: 2, uid: "manual-b"),
+        ]
+        try await manager.setupMultiOutputDevice()
+        audio.defaultDevice = (nil, 300)
+
+        await manager.stopOutput()
+
+        #expect(audio.setDefaultOutputCalls == [999])
+        #expect(audio.destroyAggregateCalls == [999])
     }
 
     @Test("Restore falls back to built-in speakers when shared devices gone")
@@ -106,15 +121,14 @@ struct AudioDeviceManagerFlowTests {
         mock.createAggregateResult = .success(999)
 
         try await manager.setupMultiOutputDevice()
-        mock.setDefaultOutputCalls.removeAll()
+        mock.clearRecordedCalls()
 
         // Remove shared devices, add built-in
         let builtIn = AudioDeviceFixtures.builtInSpeaker(id: 300)
         mock.devicesToReturn = [builtIn]
 
-        await manager.restoreOutputDevice()
+        await manager.stopOutput()
 
-        #expect(mock.setDefaultOutputCalls.count == 1)
-        #expect(mock.setDefaultOutputCalls.first == builtIn.id)
+        #expect(mock.setDefaultOutputCalls == [builtIn.id])
     }
 }

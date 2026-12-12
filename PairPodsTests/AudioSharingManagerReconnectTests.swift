@@ -7,66 +7,88 @@ import CoreAudio
 @testable import PairPods
 import Testing
 
+@MainActor
 struct AudioSharingManagerReconnectTests {
-    private static let timeoutKey = "PairPods.ReconnectTimeout"
+    // Each test needs its own reconnect timeout, exclusions and device order. A parallel
+    // test changing exclusions could otherwise leave fewer than two selected devices.
+    private let defaults = TestDefaults.make()
+    private let timeoutKey = "PairPods.ReconnectTimeout"
+    private let first = AudioDeviceFixtures.bluetoothDevice(id: 1, uid: "reconnect-a")
+    private let second = AudioDeviceFixtures.bluetoothDevice(id: 2, uid: "reconnect-b")
 
-    init() {
-        UserDefaults.standard.removeObject(forKey: Self.timeoutKey)
+    @Test("Reconnects when the selected device returns with a new Core Audio ID")
+    func reconnectsAfterDeviceReturns() async throws {
+        let (sharing, devices, audio) = try await startSharing(timeout: 5)
+        audio.devicesToReturn = [first]
+        await devices.handleAudioDeviceChange()
+        #expect(sharing.state == .reconnecting)
+        #expect(sharing.isSharingEnabled)
+        #expect(audio.createAggregateCalls.count == 1)
+
+        audio.devicesToReturn = [first, AudioDeviceFixtures.bluetoothDevice(id: 3, uid: second.uid)]
+        try await waitForState(.active, in: sharing)
+        #expect(audio.createAggregateCalls.count == 2)
+        #expect(audio.destroyAggregateCalls == [999])
+        await sharing.stopSharing()
+        await devices.cleanup()
     }
 
-    @Test("Disconnect stops sharing and attempts reconnection")
-    @MainActor func disconnectStopsSharingAndReconnects() async throws {
-        defer { UserDefaults.standard.removeObject(forKey: Self.timeoutKey) }
-        UserDefaults.standard.set(1.0, forKey: Self.timeoutKey)
-        let mock = MockAudioSystem()
-        let deviceManager = AudioDeviceManager(audioSystem: mock, shouldShowAlerts: false)
-        let sharingManager = AudioSharingManager(audioDeviceManager: deviceManager)
+    @Test("Stopping cancels an automatic restart even when the selected device returns")
+    func stopCancelsReconnect() async throws {
+        let (sharing, devices, audio) = try await startSharing(timeout: 5)
+        audio.devicesToReturn = [first]
+        await devices.handleAudioDeviceChange()
+        #expect(sharing.state == .reconnecting)
 
-        let bt1 = AudioDeviceFixtures.bluetoothDevice(id: 1, uid: "bt1", sampleRate: 48000)
-        let bt2 = AudioDeviceFixtures.bluetoothDevice(id: 2, uid: "bt2", sampleRate: 48000)
-        mock.devicesToReturn = [bt1, bt2]
-        mock.createAggregateResult = .success(999)
-
-        await sharingManager.startSharing()
-        #expect(sharingManager.state == .active)
-
-        // Simulate device disconnect by posting notification
-        NotificationCenter.default.postDeviceConfigurationChanged()
-
-        // Give time for the notification to be processed
-        try await Task.sleep(nanoseconds: 200_000_000)
-
-        // After disconnect handling, state should transition
-        // (It may be inactive waiting for reconnection, or active if reconnection succeeded)
-        let currentState = sharingManager.state
-        #expect(currentState == .inactive || currentState == .active)
+        audio.devicesToReturn = [first, second]
+        await sharing.stopSharing()
+        await devices.handleAudioDeviceChange()
+        #expect(sharing.state == .inactive)
+        #expect(audio.createAggregateCalls.count == 1)
+        #expect(audio.destroyAggregateCalls == [999])
+        await devices.cleanup()
     }
 
-    @Test("Reconnection gives up after timeout when devices don't reappear")
-    @MainActor func reconnectionGivesUpAfterTimeout() async throws {
-        defer { UserDefaults.standard.removeObject(forKey: Self.timeoutKey) }
-        UserDefaults.standard.set(0.3, forKey: Self.timeoutKey)
-        let mock = MockAudioSystem()
-        let deviceManager = AudioDeviceManager(audioSystem: mock, shouldShowAlerts: false)
-        let sharingManager = AudioSharingManager(audioDeviceManager: deviceManager)
+    @Test("Reconnect times out when too few devices return")
+    func reconnectTimesOut() async throws {
+        let (sharing, devices, audio) = try await startSharing(timeout: 2)
+        audio.devicesToReturn = [first]
+        await devices.handleAudioDeviceChange()
+        #expect(sharing.state == .reconnecting)
 
-        let bt1 = AudioDeviceFixtures.bluetoothDevice(id: 1, uid: "bt1", sampleRate: 48000)
-        let bt2 = AudioDeviceFixtures.bluetoothDevice(id: 2, uid: "bt2", sampleRate: 48000)
-        mock.devicesToReturn = [bt1, bt2]
-        mock.createAggregateResult = .success(999)
+        let callsAfterDisconnect = audio.fetchAllDevicesCalls
+        try await waitUntil { audio.fetchAllDevicesCalls >= callsAfterDisconnect + 3 }
+        try await waitForState(.inactive, in: sharing)
+        let callsAfterTimeout = audio.fetchAllDevicesCalls
+        try await Task.sleep(for: .milliseconds(600))
+        #expect(audio.fetchAllDevicesCalls == callsAfterTimeout)
+        #expect(audio.createAggregateCalls.count == 1)
+        await devices.cleanup()
+    }
 
-        await sharingManager.startSharing()
-        #expect(sharingManager.state == .active)
+    private func startSharing(timeout: TimeInterval) async throws -> (AudioSharingManager, AudioDeviceManager, MockAudioSystem) {
+        defaults.set(timeout, forKey: timeoutKey)
+        let audio = MockAudioSystem()
+        audio.devicesToReturn = [first, second]
+        // Integration tests create and destroy hardware devices in parallel. Disable real
+        // monitoring so those events cannot trigger unrelated refreshes during reconnect.
+        let devices = AudioDeviceManager(audioSystem: audio, shouldShowAlerts: false, monitorHardware: false, userDefaults: defaults)
+        let sharing = AudioSharingManager(audioDeviceManager: devices, userDefaults: defaults)
+        await sharing.startSharing()
+        try #require(sharing.state == .active)
+        return (sharing, devices, audio)
+    }
 
-        // Remove all devices so reconnection will fail
-        mock.devicesToReturn = []
+    private func waitForState(_ state: AudioSharingState, in sharing: AudioSharingManager) async throws {
+        try await waitUntil { sharing.state == state }
+    }
 
-        // Simulate disconnect
-        NotificationCenter.default.postDeviceConfigurationChanged()
-
-        // Wait for disconnect processing + timeout
-        try await Task.sleep(nanoseconds: 800_000_000)
-
-        #expect(sharingManager.state == .inactive)
+    private func waitUntil(_ condition: () -> Bool) async throws {
+        let clock = ContinuousClock()
+        let deadline = clock.now + .seconds(10)
+        while !condition(), clock.now < deadline {
+            try await clock.sleep(for: .milliseconds(20))
+        }
+        try #require(condition())
     }
 }
