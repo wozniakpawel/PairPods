@@ -9,7 +9,7 @@ By participating in this project, you agree to maintain a welcoming, inclusive, 
 ## Development Requirements
 
 - macOS 15.0 (Sequoia) or later
-- Xcode 16.0 or later (required for project format compatibility)
+- Xcode 26 or later (CI builds with Xcode 26)
 - Two or more compatible Bluetooth audio devices for testing
 - [SwiftFormat](https://github.com/nicklockwood/SwiftFormat) for code formatting
 
@@ -66,7 +66,7 @@ git checkout -b fix/issue-description
    ```
    CI runs SwiftFormat 0.64.8 and SwiftLint 0.65.1; a different local version can disagree with it.
 
-3. Run `make test`. The BlackHole integration tests are skipped unless BlackHole 2ch and 16ch are installed, and CI also builds with Xcode 16, so a green local run does not guarantee green CI.
+3. Run `make test`. The BlackHole integration tests are skipped unless BlackHole 2ch and 16ch are installed, and CI builds with its own Xcode on macOS 15 and on the latest macOS, so a green local run does not guarantee green CI.
 4. Test your changes thoroughly
 5. Commit your changes with meaningful commit messages:
    ```bash
