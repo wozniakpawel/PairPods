@@ -17,6 +17,9 @@ jobs:
   lint:
     name: SwiftLint
     runs-on: macos-latest
+    # A pull request from this repository's own develop branch is already covered by
+    # the push run on the same commit, so skip the second copy. Forks still run.
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'develop' && github.event.pull_request.head.repo.full_name == github.repository) }}
     steps:
       - uses: actions/checkout@v7.0.1
       # Pinned like Periphery below: an unpinned Homebrew install let the same commit pass
@@ -34,6 +37,9 @@ jobs:
   format:
     name: SwiftFormat
     runs-on: macos-latest
+    # A pull request from this repository's own develop branch is already covered by
+    # the push run on the same commit, so skip the second copy. Forks still run.
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'develop' && github.event.pull_request.head.repo.full_name == github.repository) }}
     steps:
       - uses: actions/checkout@v7.0.1
       # Pinned like Periphery below: an unpinned Homebrew install let the same commit pass
@@ -52,6 +58,9 @@ jobs:
   deadcode:
     name: Dead code
     runs-on: macos-latest
+    # A pull request from this repository's own develop branch is already covered by
+    # the push run on the same commit, so skip the second copy. Forks still run.
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'develop' && github.event.pull_request.head.repo.full_name == github.repository) }}
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: maxim-lobanov/setup-xcode@v1.7.0
@@ -73,6 +82,9 @@ jobs:
   sanitizers:
     name: ${{ matrix.sanitizer }}
     runs-on: macos-latest
+    # A pull request from this repository's own develop branch is already covered by
+    # the push run on the same commit, so skip the second copy. Forks still run.
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'develop' && github.event.pull_request.head.repo.full_name == github.repository) }}
     strategy:
       fail-fast: false
       matrix:
@@ -104,6 +116,9 @@ jobs:
   analyze:
     name: Static analyzer
     runs-on: macos-latest
+    # A pull request from this repository's own develop branch is already covered by
+    # the push run on the same commit, so skip the second copy. Forks still run.
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'develop' && github.event.pull_request.head.repo.full_name == github.repository) }}
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: maxim-lobanov/setup-xcode@v1.7.0

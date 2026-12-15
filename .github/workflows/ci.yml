@@ -15,6 +15,9 @@ jobs:
   build:
     name: Build on macOS ${{ matrix.macos }} for ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
+    # A pull request from this repository's own develop branch is already covered by
+    # the push run on the same commit, so skip the second copy. Forks still run.
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'develop' && github.event.pull_request.head.repo.full_name == github.repository) }}
     strategy:
       fail-fast: false
       matrix:
