@@ -25,9 +25,10 @@ let presets: [(String, ScreenshotPreset)] = [
 
 // ImageRenderer is @MainActor; the process starts on the main thread so this is safe.
 try MainActor.assumeIsolated {
-    for (filename, preset) in presets {
-        let view = ScreenshotView(preset: preset)
+    let views: [(String, AnyView)] = presets.map { ($0.0, AnyView(ScreenshotView(preset: $0.1))) }
+        + [("showcase", AnyView(ShowcaseView(preset: showcasePreset)))]
 
+    for (filename, view) in views {
         let renderer = ImageRenderer(content: view)
         renderer.scale = 2.0
 
@@ -47,5 +48,5 @@ try MainActor.assumeIsolated {
         print("Saved \(path) (\(w)x\(h) @2x)")
     }
 
-    print("Done — generated \(presets.count) screenshots in \(outputDir)")
+    print("Done — generated \(views.count) screenshots in \(outputDir)")
 }
