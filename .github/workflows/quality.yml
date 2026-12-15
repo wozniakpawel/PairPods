@@ -36,7 +36,10 @@ jobs:
 
   format:
     name: SwiftFormat
-    runs-on: macos-latest
+    # SwiftFormat only reads source text, and its Linux build reports the same findings as
+    # the macOS one, so this job does not need a macOS runner. SwiftLint stays on macOS:
+    # its Linux build has no SourceKit and skips the statement_position rule.
+    runs-on: ubuntu-latest
     # A pull request from this repository's own develop branch is already covered by
     # the push run on the same commit, so skip the second copy. Forks still run.
     if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'develop' && github.event.pull_request.head.repo.full_name == github.repository) }}
@@ -46,10 +49,12 @@ jobs:
       # and then fail when a newer release added rules.
       - name: Install SwiftFormat 0.64.8
         run: |
-          curl -sSL -o tool.zip https://github.com/nicklockwood/SwiftFormat/releases/download/0.64.8/swiftformat.zip
-          echo "0e72c4bbd35c795723fcb1d9baf672eecac1a9569fed1bd8afc2f79f0c0ce67b  tool.zip" | shasum -a 256 -c -
+          curl -sSL -o tool.zip https://github.com/nicklockwood/SwiftFormat/releases/download/0.64.8/swiftformat_linux.zip
+          echo "948ceac1e546861725c884027d67af936ceeea0e28ef52d269893e625559ce32  tool.zip" | sha256sum -c -
           mkdir -p "$HOME/swiftformat-bin"
-          unzip -q tool.zip swiftformat -d "$HOME/swiftformat-bin"
+          unzip -q tool.zip swiftformat_linux -d "$HOME/swiftformat-bin"
+          mv "$HOME/swiftformat-bin/swiftformat_linux" "$HOME/swiftformat-bin/swiftformat"
+          chmod +x "$HOME/swiftformat-bin/swiftformat"
           echo "$HOME/swiftformat-bin" >> "$GITHUB_PATH"
       - run: swiftformat --version
       # --lint reports and fails; it does not rewrite the contributor's branch.
