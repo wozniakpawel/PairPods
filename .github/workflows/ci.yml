@@ -41,14 +41,6 @@ jobs:
         with:
           xcode-version: ${{ matrix.xcode }}
       
-      - name: Cache Swift packages
-        uses: actions/cache@v6.1.0
-        with:
-          path: .build
-          key: ${{ runner.os }}-${{ matrix.runner }}-spm-${{ hashFiles('**/Package.resolved') }}
-          restore-keys: |
-            ${{ runner.os }}-${{ matrix.runner }}-spm-
-      
       - name: Verify SPM dependencies
         run: |
           xcodebuild -resolvePackageDependencies -project PairPods.xcodeproj
