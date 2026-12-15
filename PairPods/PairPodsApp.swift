@@ -42,8 +42,10 @@ struct PairPodsApp: App {
                 audioSharingManager: dependencies.audioSharingManager
             )
         }
-        .menuBarExtraStyle(.window)
+        // Must come first: since MenuBarExtraAccess 1.3 this is a MenuBarExtra modifier,
+        // not a Scene one.
         .menuBarExtraAccess(isPresented: $isMenuPresented)
+        .menuBarExtraStyle(.window)
 
         Window("About PairPods", id: "about") {
             AboutView()
