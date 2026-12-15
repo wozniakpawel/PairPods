@@ -13,6 +13,9 @@ swift build -c release 2>&1 | tail -3
 echo "Generating screenshots..."
 .build/release/ScreenshotGenerator --output-dir "$OUTPUT_DIR"
 
+cp "$OUTPUT_DIR/showcase.png" "$PROJECT_DIR/.github/showcase.png"
+echo "README showcase updated"
+
 if [ -d "$WEBSITE_DIR" ]; then
   cp "$OUTPUT_DIR"/step-*.png "$WEBSITE_DIR/"
   echo "Screenshots copied to $WEBSITE_DIR"
