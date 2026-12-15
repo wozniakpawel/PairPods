@@ -1,13 +1,25 @@
 import SwiftUI
 
+private extension HorizontalAlignment {
+    /// Lines the menu's leading edge up with the leading edge of its menu bar icon.
+    enum MenuLeading: AlignmentID {
+        static func defaultValue(in context: ViewDimensions) -> CGFloat {
+            context[.leading]
+        }
+    }
+
+    static let menuLeading = HorizontalAlignment(MenuLeading.self)
+}
+
 /// The README picture: the menu open under its menu bar icon, on a plain gradient desktop.
 /// Everything is drawn here, so no real desktop, wallpaper or third-party menu bar icon
 /// ends up in the repository. The menu bar symbols are all SF Symbols.
 struct ShowcaseView: View {
     let preset: ScreenshotPreset
 
+    private let width: CGFloat = 480
     private let menuBarHeight: CGFloat = 30
-    private let systemSymbols = ["speaker.wave.3.fill", "wifi", "battery.75percent", "switch.2"]
+    private let systemSymbols = ["speaker.wave.3.fill", "wifi", "battery.75percent", "magnifyingglass", "switch.2"]
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -21,40 +33,43 @@ struct ShowcaseView: View {
                 endPoint: .bottom
             )
 
-            VStack(spacing: 8) {
-                menuBar
+            Color.black.opacity(0.12)
+                .frame(height: menuBarHeight)
+
+            VStack(alignment: .menuLeading, spacing: 8) {
+                menuBarItems
                 ScreenshotView(preset: preset)
                     .compositingGroup()
                     .shadow(color: .black.opacity(0.35), radius: 14, y: 6)
+                    .alignmentGuide(.menuLeading) { $0[.leading] }
             }
+            .frame(width: width, alignment: .trailing)
         }
-        .frame(width: 660, height: 440)
+        .frame(width: width, height: 440)
     }
 
-    private var menuBar: some View {
-        ZStack {
-            // Centred, so it sits above the middle of the menu below it.
+    /// One evenly spaced group, as on a real menu bar, with the PairPods item highlighted.
+    private var menuBarItems: some View {
+        HStack(spacing: 16) {
             Image(systemName: "airpodspro.chargingcase.wireless.fill")
                 .font(.system(size: 15))
-                .foregroundColor(.white)
                 .padding(.horizontal, 9)
                 .frame(height: menuBarHeight - 6)
                 .background(Color.white.opacity(0.22))
                 .cornerRadius(6)
+                .alignmentGuide(.menuLeading) { $0[.leading] }
 
-            HStack(spacing: 18) {
-                Spacer()
-                ForEach(systemSymbols, id: \.self) { symbol in
-                    Image(systemName: symbol)
-                        .font(.system(size: 15))
-                        .foregroundColor(.white)
-                }
+            ForEach(systemSymbols, id: \.self) { symbol in
+                Image(systemName: symbol)
+                    .font(.system(size: 15))
             }
-            .padding(.trailing, 18)
+
+            Text("Mon 9 Jun  9:41")
+                .font(.system(size: 13, weight: .medium))
         }
+        .foregroundColor(.white)
         .frame(height: menuBarHeight)
-        .frame(maxWidth: .infinity)
-        .background(Color.black.opacity(0.12))
+        .padding(.trailing, 14)
     }
 }
 
