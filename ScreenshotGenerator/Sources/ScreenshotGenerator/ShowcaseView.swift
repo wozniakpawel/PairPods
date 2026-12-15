@@ -18,8 +18,9 @@ struct ShowcaseView: View {
     let preset: ScreenshotPreset
 
     private let width: CGFloat = 480
-    private let menuBarHeight: CGFloat = 30
-    private let systemSymbols = ["speaker.wave.3.fill", "wifi", "battery.75percent", "magnifyingglass", "switch.2"]
+    private let menuBarHeight: CGFloat = 38
+    private let highlightInset: CGFloat = 11
+    private let systemSymbols = ["speaker.wave.3.fill", "battery.75percent", "wifi", "magnifyingglass", "switch.2"]
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -36,7 +37,7 @@ struct ShowcaseView: View {
             Color.black.opacity(0.12)
                 .frame(height: menuBarHeight)
 
-            VStack(alignment: .menuLeading, spacing: 8) {
+            VStack(alignment: .menuLeading, spacing: 3) {
                 menuBarItems
                 ScreenshotView(preset: preset)
                     .compositingGroup()
@@ -45,23 +46,27 @@ struct ShowcaseView: View {
             }
             .frame(width: width, alignment: .trailing)
         }
-        .frame(width: width, height: 440)
+        .frame(width: width, height: 444)
     }
 
-    /// One evenly spaced group, as on a real menu bar, with the PairPods item highlighted.
+    /// Spaced as on a real menu bar: the same gap between every glyph, with the open
+    /// item's highlight drawn behind its glyph so it does not push the neighbours away.
+    /// The measurements come from the 0.3.0 screenshot this picture replaces.
     private var menuBarItems: some View {
-        HStack(spacing: 16) {
+        HStack(spacing: 17) {
             Image(systemName: "airpodspro.chargingcase.wireless.fill")
-                .font(.system(size: 15))
-                .padding(.horizontal, 9)
-                .frame(height: menuBarHeight - 6)
-                .background(Color.white.opacity(0.22))
-                .cornerRadius(6)
-                .alignmentGuide(.menuLeading) { $0[.leading] }
+                .font(.system(size: 16))
+                .background(
+                    RoundedRectangle(cornerRadius: 6)
+                        .fill(Color.white.opacity(0.22))
+                        .padding(.horizontal, -highlightInset)
+                        .frame(height: 24)
+                )
+                .alignmentGuide(.menuLeading) { $0[.leading] - highlightInset }
 
             ForEach(systemSymbols, id: \.self) { symbol in
                 Image(systemName: symbol)
-                    .font(.system(size: 15))
+                    .font(.system(size: 16))
             }
 
             Text("Mon 9 Jun  9:41")
