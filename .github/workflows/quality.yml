@@ -17,26 +17,58 @@ jobs:
   lint:
     name: SwiftLint
     runs-on: macos-latest
+    # A pull request from this repository's own develop branch is already covered by
+    # the push run on the same commit, so skip the second copy. Forks still run.
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'develop' && github.event.pull_request.head.repo.full_name == github.repository) }}
     steps:
-      - uses: actions/checkout@v4.2.2
-      - run: brew install swiftlint
+      - uses: actions/checkout@v7.0.1
+      # Pinned like Periphery below: an unpinned Homebrew install let the same commit pass
+      # and then fail when a newer release added rules.
+      - name: Install SwiftLint 0.65.1
+        run: |
+          curl -sSL -o tool.zip https://github.com/realm/SwiftLint/releases/download/0.65.1/portable_swiftlint.zip
+          echo "c1e429b0599cf1b516f369a2d9ec04eaf0e436f3c12b637df8851fa52ff694d0  tool.zip" | shasum -a 256 -c -
+          mkdir -p "$HOME/swiftlint-bin"
+          unzip -q tool.zip swiftlint -d "$HOME/swiftlint-bin"
+          echo "$HOME/swiftlint-bin" >> "$GITHUB_PATH"
+      - run: swiftlint --version
       - run: swiftlint lint --strict
 
   format:
     name: SwiftFormat
-    runs-on: macos-latest
+    # SwiftFormat only reads source text, and its Linux build reports the same findings as
+    # the macOS one, so this job does not need a macOS runner. SwiftLint stays on macOS:
+    # its Linux build has no SourceKit and skips the statement_position rule.
+    runs-on: ubuntu-latest
+    # A pull request from this repository's own develop branch is already covered by
+    # the push run on the same commit, so skip the second copy. Forks still run.
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'develop' && github.event.pull_request.head.repo.full_name == github.repository) }}
     steps:
-      - uses: actions/checkout@v4.2.2
-      - run: brew install swiftformat
+      - uses: actions/checkout@v7.0.1
+      # Pinned like Periphery below: an unpinned Homebrew install let the same commit pass
+      # and then fail when a newer release added rules.
+      - name: Install SwiftFormat 0.64.8
+        run: |
+          curl -sSL -o tool.zip https://github.com/nicklockwood/SwiftFormat/releases/download/0.64.8/swiftformat_linux.zip
+          echo "948ceac1e546861725c884027d67af936ceeea0e28ef52d269893e625559ce32  tool.zip" | sha256sum -c -
+          mkdir -p "$HOME/swiftformat-bin"
+          unzip -q tool.zip swiftformat_linux -d "$HOME/swiftformat-bin"
+          mv "$HOME/swiftformat-bin/swiftformat_linux" "$HOME/swiftformat-bin/swiftformat"
+          chmod +x "$HOME/swiftformat-bin/swiftformat"
+          echo "$HOME/swiftformat-bin" >> "$GITHUB_PATH"
+      - run: swiftformat --version
       # --lint reports and fails; it does not rewrite the contributor's branch.
       - run: swiftformat --lint .
 
   deadcode:
     name: Dead code
     runs-on: macos-latest
+    # A pull request from this repository's own develop branch is already covered by
+    # the push run on the same commit, so skip the second copy. Forks still run.
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'develop' && github.event.pull_request.head.repo.full_name == github.repository) }}
     steps:
-      - uses: actions/checkout@v4.2.2
-      - uses: maxim-lobanov/setup-xcode@v1.6.0
+      - uses: actions/checkout@v7.0.1
+      - uses: maxim-lobanov/setup-xcode@v1.7.0
         with:
           xcode-version: latest-stable
       # Pinned rather than installed from the tap: the tap lags several majors behind
@@ -55,6 +87,9 @@ jobs:
   sanitizers:
     name: ${{ matrix.sanitizer }}
     runs-on: macos-latest
+    # A pull request from this repository's own develop branch is already covered by
+    # the push run on the same commit, so skip the second copy. Forks still run.
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'develop' && github.event.pull_request.head.repo.full_name == github.repository) }}
     strategy:
       fail-fast: false
       matrix:
@@ -65,8 +100,8 @@ jobs:
           - sanitizer: ThreadSanitizer
             flags: -enableThreadSanitizer YES
     steps:
-      - uses: actions/checkout@v4.2.2
-      - uses: maxim-lobanov/setup-xcode@v1.6.0
+      - uses: actions/checkout@v7.0.1
+      - uses: maxim-lobanov/setup-xcode@v1.7.0
         with:
           xcode-version: latest-stable
 
@@ -86,9 +121,12 @@ jobs:
   analyze:
     name: Static analyzer
     runs-on: macos-latest
+    # A pull request from this repository's own develop branch is already covered by
+    # the push run on the same commit, so skip the second copy. Forks still run.
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'develop' && github.event.pull_request.head.repo.full_name == github.repository) }}
     steps:
-      - uses: actions/checkout@v4.2.2
-      - uses: maxim-lobanov/setup-xcode@v1.6.0
+      - uses: actions/checkout@v7.0.1
+      - uses: maxim-lobanov/setup-xcode@v1.7.0
         with:
           xcode-version: latest-stable
       - run: |

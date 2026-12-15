@@ -2,6 +2,13 @@
 
 All notable changes to PairPods will be documented in this file.
 
+## [0.8.1] - 2026-12-15
+
+### Changed
+- Update the built-in updater (Sparkle 2.11) with its latest security fixes
+- Update the menu components for better compatibility with macOS 27
+- Housekeeping for the build and release pipeline
+
 ## [0.8.0] - 2026-12-12
 
 ### Added

@@ -15,13 +15,18 @@ jobs:
   build:
     name: Build on macOS ${{ matrix.macos }} for ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
+    # A pull request from this repository's own develop branch is already covered by
+    # the push run on the same commit, so skip the second copy. Forks still run.
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'develop' && github.event.pull_request.head.repo.full_name == github.repository) }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - macos: "15 (Sequoia)"
             runner: macos-15
-            xcode: "16.0"
+            # Newest Xcode on the older OS: this leg covers the macOS 15 runtime, not an
+            # old compiler. Releases are built with latest-stable.
+            xcode: "latest-stable"
             arch: "Universal"
           - macos: "Latest"
             runner: macos-latest
@@ -29,20 +34,12 @@ jobs:
             arch: "Universal"
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4.2.2
+        uses: actions/checkout@v7.0.1
       
       - name: Set Xcode version
-        uses: maxim-lobanov/setup-xcode@v1.6.0
+        uses: maxim-lobanov/setup-xcode@v1.7.0
         with:
           xcode-version: ${{ matrix.xcode }}
-      
-      - name: Cache Swift packages
-        uses: actions/cache@v4.2.1
-        with:
-          path: .build
-          key: ${{ runner.os }}-${{ matrix.runner }}-spm-${{ hashFiles('**/Package.resolved') }}
-          restore-keys: |
-            ${{ runner.os }}-${{ matrix.runner }}-spm-
       
       - name: Verify SPM dependencies
         run: |
@@ -87,7 +84,7 @@ jobs:
           lipo -info ./DerivedData/Build/Products/Debug/PairPods.app/Contents/MacOS/PairPods
       
       - name: Upload artifact
-        uses: actions/upload-artifact@v4.6.1
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: PairPods-${{ matrix.macos }}-${{ matrix.arch }}-Debug
           path: |
