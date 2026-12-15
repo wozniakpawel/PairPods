@@ -246,17 +246,3 @@ jobs:
           VERSION="${GITHUB_REF#refs/tags/v}"
           git commit -m "Update app screenshots for v${VERSION}"
           git push
-
-  update-homebrew:
-    needs: build-release
-    if: ${{ !inputs.test-version }}
-    runs-on: ubuntu-latest
-    permissions:
-      actions: write
-      contents: read
-    steps:
-      - name: Dispatch Homebrew cask update
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: gh workflow run update-homebrew-cask.yml --ref main -f "version=${GITHUB_REF#refs/tags/v}"

@@ -11,7 +11,7 @@ By participating in this project, you agree to maintain a welcoming, inclusive, 
 - macOS 15.0 (Sequoia) or later
 - Xcode 26 or later (CI builds with Xcode 26)
 - Two or more compatible Bluetooth audio devices for testing
-- [SwiftFormat](https://github.com/nicklockwood/SwiftFormat) for code formatting
+- [SwiftFormat](https://github.com/nicklockwood/SwiftFormat) and [SwiftLint](https://github.com/realm/SwiftLint) for formatting and linting
 
 ## Getting Started
 
@@ -38,7 +38,7 @@ By participating in this project, you agree to maintain a welcoming, inclusive, 
 
 ### Branch Structure
 
-- `main` - Production code only. Protected and only used for releases.
+- `main` - Released code only. It changes when a release is made.
 - `develop` - Integration branch for features and fixes. Contributors target this branch.
 - Feature/fix branches - Where contributors do their work before creating PRs to `develop`.
 
@@ -60,9 +60,10 @@ git checkout -b fix/issue-description
 ### Making Changes
 
 1. Make your code changes in your feature branch
-2. Run SwiftFormat to ensure your code meets our style guidelines:
+2. Format and lint your code:
    ```bash
-   swiftformat --swiftversion 6.0.3 .
+   make format
+   make lint
    ```
    CI runs SwiftFormat 0.64.8 and SwiftLint 0.65.1; a different local version can disagree with it.
 
@@ -135,9 +136,11 @@ git merge develop
    git push origin develop
    ```
 
-5. Create a PR from `develop` to `main`:
+5. Optional: run the "Build & Release" workflow by hand on `develop`. It builds, signs and notarizes the app without publishing anything.
 
-6. After the PR to `main` is merged, create and push a tag:
+6. Create a PR from `develop` to `main`.
+
+7. After the PR to `main` is merged, create and push a tag:
    ```bash
    git checkout main
    git pull
@@ -145,12 +148,15 @@ git merge develop
    git push origin vx.y.z
    ```
 
-7. The GitHub Actions release workflow will automatically:
+8. The GitHub Actions release workflow will automatically:
    - Build the app
    - Sign it with the developer certificate
    - Notarize the app with Apple
    - Create a GitHub release
    - Update the Sparkle appcast.xml for auto-updates
+   - Regenerate the website's screenshots
+
+   Homebrew picks up the new version by itself within a few hours; nothing needs doing for the cask.
 
 ## Testing Guidelines
 
