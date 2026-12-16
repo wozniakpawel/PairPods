@@ -23,12 +23,7 @@ struct AudioVolumeManagerTests {
         let deviceManager = AudioDeviceManager(audioSystem: mock, shouldShowAlerts: false, userDefaults: defaults, notificationCenter: center)
         await deviceManager.refreshCompatibleDevices()
 
-        let defaults = userDefaults ?? {
-            let suiteName = "PairPodsTests.\(UUID().uuidString)"
-            guard let d = UserDefaults(suiteName: suiteName) else { return .standard }
-            d.removePersistentDomain(forName: suiteName)
-            return d
-        }()
+        let defaults = userDefaults ?? TestDefaults.make()
         let volumeManager = AudioVolumeManager(audioDeviceManager: deviceManager, userDefaults: defaults)
         return (volumeManager, mock, deviceManager)
     }
@@ -43,9 +38,8 @@ struct AudioVolumeManagerTests {
     }
 
     @Test("Returns cached volume when available")
-    @MainActor func returnsCachedVolume() async throws {
-        let suiteName = "PairPodsTests.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suiteName))
+    @MainActor func returnsCachedVolume() async {
+        let defaults = TestDefaults.make()
         // Pre-populate the cache in UserDefaults
         defaults.set(["cached-uid": Float(0.75)], forKey: "PairPods.DeviceVolumes")
 
@@ -54,8 +48,6 @@ struct AudioVolumeManagerTests {
 
         let volume = volumeManager.getDefaultVolume(for: device)
         #expect(volume == 0.75)
-
-        defaults.removePersistentDomain(forName: suiteName)
     }
 
     @Test("setVolume updates deviceVolumes immediately")
@@ -79,11 +71,10 @@ struct AudioVolumeManagerTests {
     }
 
     @Test("Volume persistence survives UserDefaults round-trip")
-    @MainActor func volumePersistenceRoundTrip() async throws {
+    @MainActor func volumePersistenceRoundTrip() async {
         let bt1 = AudioDeviceFixtures.bluetoothDevice(id: 1, uid: "roundtrip-uid")
 
-        let suiteName = "PairPodsTests.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        let defaults = TestDefaults.make()
 
         let mock = MockAudioSystem()
         mock.devicesToReturn = [bt1]
@@ -98,8 +89,6 @@ struct AudioVolumeManagerTests {
         let loaded = vm2.getDefaultVolume(for: bt1)
 
         #expect(loaded == 0.42)
-
-        defaults.removePersistentDomain(forName: suiteName)
     }
 
     @Test("setVolume for unknown device updates local state but not persistent cache")
