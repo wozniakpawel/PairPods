@@ -43,7 +43,7 @@ let step1Preset = ScreenshotPreset(
     devices: [
         MockDevice(name: "Your AirPods Pro", sampleRate: 48000, batteryLevel: 80, volume: 0.5, isSelected: true, isMaster: true),
         MockDevice(name: "Friend's AirPods", sampleRate: 48000, batteryLevel: 60, volume: 0.5, isSelected: true, isMaster: false),
-        MockDevice(name: "Living Room HomePod", sampleRate: 48000, batteryLevel: nil, volume: 0.5, isSelected: true, isMaster: false),
+        MockDevice(name: "Kitchen Speaker", sampleRate: 48000, batteryLevel: nil, volume: 0.5, isSelected: true, isMaster: false),
     ],
     isSharingAudio: false
 )
@@ -53,7 +53,7 @@ let step2Preset = ScreenshotPreset(
     devices: [
         MockDevice(name: "Your AirPods Pro", sampleRate: 48000, batteryLevel: 80, volume: 0.75, isSelected: true, isMaster: false),
         MockDevice(name: "Friend's AirPods", sampleRate: 48000, batteryLevel: 60, volume: 0.4, isSelected: true, isMaster: true),
-        MockDevice(name: "Living Room HomePod", sampleRate: 48000, batteryLevel: nil, volume: 0.5, isSelected: false, isMaster: false),
+        MockDevice(name: "Kitchen Speaker", sampleRate: 48000, batteryLevel: nil, volume: 0.5, isSelected: false, isMaster: false),
     ],
     isSharingAudio: false
 )
@@ -63,7 +63,7 @@ let step3Preset = ScreenshotPreset(
     devices: [
         MockDevice(name: "Your AirPods Pro", sampleRate: 48000, batteryLevel: 80, volume: 0.75, isSelected: true, isMaster: false),
         MockDevice(name: "Friend's AirPods", sampleRate: 48000, batteryLevel: 60, volume: 0.4, isSelected: true, isMaster: true),
-        MockDevice(name: "Living Room HomePod", sampleRate: 48000, batteryLevel: nil, volume: 0.5, isSelected: false, isMaster: false),
+        MockDevice(name: "Kitchen Speaker", sampleRate: 48000, batteryLevel: nil, volume: 0.5, isSelected: false, isMaster: false),
     ],
     isSharingAudio: true
 )
